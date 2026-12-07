@@ -1,0 +1,13 @@
+{
+  "name": "smart-parking-dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Minimal MQTT-connected web dashboard for Smart Parking IoT + CPS",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "dependencies": {
+    "mqtt": "^5.10.1"
+  }
+}

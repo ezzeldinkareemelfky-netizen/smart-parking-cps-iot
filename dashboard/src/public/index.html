@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Parking CPS + IoT — Supervisory Monitor</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="4"></rect>
+          <path d="M9 17V7h4.5a3 3 0 0 1 0 6H9"></path>
+        </svg>
+      </div>
+      <div>
+        <h1>Smart Parking CPS + IoT</h1>
+        <p class="subtitle">Local Safety-Gated Cyber-Physical Controller &amp; MQTT Monitor (127.0.0.1:1883)</p>
+      </div>
+    </div>
+
+    <div class="status-badges" aria-label="System Connection and Mode Badges">
+      <div class="badge-group">
+        <span class="badge-label">Mode</span>
+        <span id="sim-mode-badge" class="pill pill-info">
+          <span class="pill-dot" aria-hidden="true"></span>
+          <span>SIMULATION</span>
+        </span>
+      </div>
+      <div class="badge-group">
+        <span class="badge-label">MQTT</span>
+        <span id="mqtt-status" class="pill pill-warn" aria-live="polite">CONNECTING</span>
+      </div>
+      <div class="badge-group">
+        <span class="badge-label">Controller</span>
+        <span id="system-status" class="pill pill-neutral" aria-live="polite">UNKNOWN</span>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container">
+    <!-- 1. Summary KPI Cards -->
+    <section class="metrics-grid" aria-label="Parking Summary Metrics">
+      <article class="card metric-card">
+        <div class="metric-top">
+          <span class="metric-label">Total Capacity</span>
+          <span class="metric-icon icon-info" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+              <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+              <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+              <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+            </svg>
+          </span>
+        </div>
+        <strong id="total-capacity" class="metric-value">4</strong>
+        <span id="total-slots" class="metric-note">4 HC-SR04 Monitored Slots</span>
+      </article>
+
+      <article class="card metric-card" id="occupied-card">
+        <div class="metric-top">
+          <span class="metric-label">Occupied Slots</span>
+          <span class="metric-icon icon-danger" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M5 17h14v-5l-2-5H7l-2 5v5z"></path>
+              <circle cx="7.5" cy="17" r="1.5"></circle>
+              <circle cx="16.5" cy="17" r="1.5"></circle>
+            </svg>
+          </span>
+        </div>
+        <strong id="occupied-count" class="metric-value">0</strong>
+        <span id="lot-state" class="metric-note">Lot State: UNKNOWN</span>
+      </article>
+
+      <article class="card metric-card" id="available-card">
+        <div class="metric-top">
+          <span class="metric-label">Confirmed Available</span>
+          <span class="metric-icon icon-ok" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="m9 12 2 2 4-4"></path>
+            </svg>
+          </span>
+        </div>
+        <strong id="available-count" class="metric-value">0</strong>
+        <span id="entry-policy-note" class="metric-note">Entry: Pending status</span>
+      </article>
+
+      <article class="card metric-card" id="rate-card">
+        <div class="metric-top">
+          <span class="metric-label">Occupancy Rate</span>
+          <span class="metric-icon icon-warn" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 20V10"></path>
+              <path d="M18 20V4"></path>
+              <path d="M6 20v-4"></path>
+            </svg>
+          </span>
+        </div>
+        <strong id="occupancy-rate" class="metric-value">0%</strong>
+        <span id="rate-threshold-note" class="metric-note">Threshold: Normal</span>
+      </article>
+
+      <article class="card metric-card" id="gate-summary-card">
+        <div class="metric-top">
+          <span class="metric-label">Gate State</span>
+          <span class="metric-icon icon-info" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M4 20V8"></path>
+              <path d="M4 10l16-4"></path>
+              <path d="M2 20h20"></path>
+            </svg>
+          </span>
+        </div>
+        <strong id="gate-state" class="metric-value gate-text">UNKNOWN</strong>
+        <span id="gate-detail" class="metric-note">Direction: NONE | Angle: --</span>
+      </article>
+    </section>
+
+    <!-- 2. Parking Slots (1-4) -->
+    <section class="card" aria-label="Parking Slots 1 to 4">
+      <div class="section-header">
+        <div>
+          <h2>Parking Slots (Slot 1 – Slot 4)</h2>
+          <p class="section-subtitle">Color, icon, and text indicators for slot occupancy and ultrasonic sensor health</p>
+        </div>
+        <span id="last-updated" class="muted">No messages yet</span>
+      </div>
+
+      <div class="slots-grid" id="slots-grid">
+        <article class="slot-card is-unknown" data-slot="1">
+          <div class="slot-header">
+            <span class="slot-title">Slot 1</span>
+            <span class="slot-icon" aria-hidden="true">?</span>
+          </div>
+          <div class="slot-status">UNKNOWN</div>
+          <div class="slot-health">Sensor: Awaiting data</div>
+          <div class="slot-meta">Last update: --</div>
+        </article>
+
+        <article class="slot-card is-unknown" data-slot="2">
+          <div class="slot-header">
+            <span class="slot-title">Slot 2</span>
+            <span class="slot-icon" aria-hidden="true">?</span>
+          </div>
+          <div class="slot-status">UNKNOWN</div>
+          <div class="slot-health">Sensor: Awaiting data</div>
+          <div class="slot-meta">Last update: --</div>
+        </article>
+
+        <article class="slot-card is-unknown" data-slot="3">
+          <div class="slot-header">
+            <span class="slot-title">Slot 3</span>
+            <span class="slot-icon" aria-hidden="true">?</span>
+          </div>
+          <div class="slot-status">UNKNOWN</div>
+          <div class="slot-health">Sensor: Awaiting data</div>
+          <div class="slot-meta">Last update: --</div>
+        </article>
+
+        <article class="slot-card is-unknown" data-slot="4">
+          <div class="slot-header">
+            <span class="slot-title">Slot 4</span>
+            <span class="slot-icon" aria-hidden="true">?</span>
+          </div>
+          <div class="slot-status">UNKNOWN</div>
+          <div class="slot-health">Sensor: Awaiting data</div>
+          <div class="slot-meta">Last update: --</div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 3. Occupancy Gauge + Gate Barrier Visualization -->
+    <section class="visuals-grid" aria-label="Occupancy and Gate Visualizations">
+      <article class="card">
+        <div class="section-header">
+          <h2>Occupancy Visualization</h2>
+          <span id="occupancy-fraction" class="pill pill-neutral">0 / 4 Occupied</span>
+        </div>
+
+        <div class="occupancy-vis">
+          <div class="ring-wrap" aria-hidden="true">
+            <svg class="ring-svg" viewBox="0 0 120 120">
+              <circle class="ring-bg" cx="60" cy="60" r="50"></circle>
+              <circle id="occupancy-ring" class="ring-fg level-ok" cx="60" cy="60" r="50"
+                stroke-dasharray="314.16" stroke-dashoffset="314.16"></circle>
+            </svg>
+            <div class="ring-center">
+              <strong id="ring-percent">0%</strong>
+              <span>Used</span>
+            </div>
+          </div>
+
+          <div class="bar-column">
+            <div class="bar-labels">
+              <span id="bar-label-status">Capacity Status: UNKNOWN</span>
+              <span id="bar-label-count">0 Occ · 0 Free · 0 Fault · 4 Unk</span>
+            </div>
+            <div class="progress-track" role="progressbar" id="occupancy-progressbar"
+                 aria-valuemin="0" aria-valuemax="4" aria-valuenow="0" aria-label="Parking occupancy progress">
+              <div id="occupancy-bar" class="progress-fill level-ok" style="width: 0%;"></div>
+            </div>
+            <div class="threshold-legend">
+              <span class="legend-item"><span class="swatch swatch-ok"></span>0–50% Normal</span>
+              <span class="legend-item"><span class="swatch swatch-warn"></span>75% High</span>
+              <span class="legend-item"><span class="swatch swatch-danger"></span>100% Full</span>
+              <span class="legend-item muted">Confirmed Available = Capacity - Occupied - Fault - Unknown</span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="section-header">
+          <h2>Shared Reversible Barrier Gate</h2>
+          <span id="gate-visual-badge" class="pill pill-neutral">UNKNOWN</span>
+        </div>
+
+        <div class="gate-stage" id="gate-stage" data-gate-state="UNKNOWN">
+          <div class="gate-scene" aria-hidden="true">
+            <div class="gate-post">
+              <div id="gate-post-led" class="gate-post-led"></div>
+            </div>
+            <div class="gate-pivot">
+              <div id="gate-arm" class="gate-arm">
+                <span class="gate-stripe"></span>
+              </div>
+            </div>
+            <div id="gate-obstacle-marker" class="gate-obstacle-marker hidden">OBSTACLE</div>
+            <div class="gate-road"></div>
+          </div>
+
+          <div class="gate-readout">
+            <div><span class="muted">CPS State:</span> <strong id="gate-vis-state">UNKNOWN</strong></div>
+            <div><span class="muted">Barrier Angle:</span> <strong id="gate-vis-angle">--</strong></div>
+            <div><span class="muted">Direction:</span> <strong id="gate-vis-direction">NONE</strong></div>
+            <div><span class="muted">Gate Zone IR:</span> <strong id="gate-vis-sensors">Clear</strong></div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- 4. Safety & System Health + Control Panel -->
+    <section class="middle-grid">
+      <article class="card" aria-label="Safety and System Health">
+        <div class="section-header">
+          <h2>Safety &amp; System Health</h2>
+          <span id="telemetry-note" class="muted">Waiting for telemetry...</span>
+        </div>
+
+        <div class="health-grid">
+          <div class="health-item">
+            <span class="health-label">MQTT Broker</span>
+            <strong id="health-mqtt" class="health-value">CONNECTING</strong>
+          </div>
+          <div class="health-item">
+            <span class="health-label">Controller / Sim</span>
+            <strong id="health-controller" class="health-value">UNKNOWN</strong>
+          </div>
+          <div class="health-item">
+            <span class="health-label">Emergency Status</span>
+            <strong id="health-emergency" class="health-value">INACTIVE</strong>
+          </div>
+          <div class="health-item">
+            <span class="health-label">Sensor Health</span>
+            <strong id="health-sensors" class="health-value">Pending</strong>
+          </div>
+          <div class="health-item">
+            <span class="health-label">Fault Status</span>
+            <strong id="health-fault" class="health-value">None</strong>
+          </div>
+          <div class="health-item">
+            <span class="health-label">Last Update</span>
+            <strong id="health-last-update" class="health-value">--</strong>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" aria-label="CPS Supervisory Control Panel">
+        <div class="section-header">
+          <h2>Supervisory Control Panel</h2>
+          <span class="muted">Topics: <code>parking/control/*</code></span>
+        </div>
+
+        <div class="safety-notice" role="note">
+          <strong>Local CPS Safety Authority:</strong> Commands sent here are advisory requests validated locally by the CPS controller and cannot bypass Full, Obstacle, Emergency, or Latched-Fault safety rules.
+        </div>
+
+        <div class="control-sections">
+          <div class="control-group-box">
+            <h3>Normal Gate Operations</h3>
+            <div class="controls-group">
+              <button type="button" class="btn btn-primary" data-kind="manual" data-action="OPEN" data-label="Manual Open Gate">
+                Manual Open Gate
+              </button>
+              <button type="button" class="btn btn-secondary" data-kind="manual" data-action="CLOSE" data-label="Manual Close Gate">
+                Manual Close Gate
+              </button>
+            </div>
+          </div>
+
+          <div class="control-group-box control-group-danger">
+            <h3>Emergency &amp; Fault Recovery</h3>
+            <div class="controls-group">
+              <button type="button" class="btn btn-danger" data-kind="emergency" data-action="ACTIVATE" data-label="Emergency Hold">
+                Emergency Hold
+              </button>
+              <button type="button" class="btn btn-secondary" data-kind="emergency" data-action="RELEASE" data-label="Release Emergency">
+                Release Emergency
+              </button>
+              <button type="button" class="btn btn-warning" data-kind="reset" data-action="RESET_FAULTS" data-label="Reset Faults">
+                Reset Faults
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Accessible inline confirmation banner (no blocking window.confirm) -->
+        <div id="confirm-bar" class="confirm-bar hidden" role="alertdialog" aria-labelledby="confirm-text">
+          <span id="confirm-text">Confirm sending command?</span>
+          <div class="confirm-actions">
+            <button type="button" id="confirm-send-btn" class="btn btn-primary btn-sm">Confirm Send</button>
+            <button type="button" id="confirm-cancel-btn" class="btn btn-secondary btn-sm">Cancel</button>
+          </div>
+        </div>
+
+        <div class="command-status-bar">
+          <div><span class="muted">Last Command Sent:</span> <strong id="last-command">None yet</strong></div>
+          <p id="control-feedback" class="control-feedback" aria-live="polite">Select a command above; confirmation is required before publishing.</p>
+        </div>
+      </article>
+    </section>
+
+    <!-- 5. Alerts Panel (Separated CRITICAL / WARNING / INFO) + Event Timeline -->
+    <section class="lower-grid">
+      <article class="card" aria-label="Alerts Panel">
+        <div class="section-header">
+          <h2>Safety &amp; System Alerts</h2>
+          <div class="alert-counters">
+            <span id="count-critical" class="pill pill-danger">CRITICAL: 0</span>
+            <span id="count-warning" class="pill pill-warn">WARNING: 0</span>
+            <span id="count-info" class="pill pill-info">INFO: 0</span>
+          </div>
+        </div>
+
+        <div class="alerts-scroll" tabindex="0" aria-label="Scrollable alerts list separated by severity">
+          <div class="alert-bucket">
+            <h3 class="bucket-title bucket-critical">CRITICAL Alerts</h3>
+            <ul id="alerts-critical" class="alerts-list">
+              <li class="alert-empty">No critical alerts.</li>
+            </ul>
+          </div>
+
+          <div class="alert-bucket">
+            <h3 class="bucket-title bucket-warning">WARNING Alerts</h3>
+            <ul id="alerts-warning" class="alerts-list">
+              <li class="alert-empty">No warning alerts.</li>
+            </ul>
+          </div>
+
+          <div class="alert-bucket">
+            <h3 class="bucket-title bucket-info">INFO Alerts</h3>
+            <ul id="alerts-info" class="alerts-list">
+              <li class="alert-empty">No informational alerts.</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" aria-label="Chronological Event Timeline">
+        <div class="section-header">
+          <h2>Event Timeline</h2>
+          <span id="timeline-count" class="muted">0 events</span>
+        </div>
+
+        <ol id="event-timeline" class="timeline-list" tabindex="0" aria-label="Recent chronological events">
+          <li class="alert-empty">Waiting for live MQTT events...</li>
+        </ol>
+      </article>
+    </section>
+
+    <!-- 6. Compact Collapsed-by-Default Scenario Help -->
+    <details class="card scenario-help">
+      <summary>Presentation Demo Scenarios (CLI Quick Reference)</summary>
+      <div class="scenario-help-body">
+        <p class="muted">Run any deterministic CPS scenario from the project root while the Dashboard is open (see <code>docs/demo-scenarios.md</code>):</p>
+        <ul class="scenario-cmd-list">
+          <li><code>node simulations/simulator.js --scenario baseline-2-occupied</code> — 50% presentation baseline (2 occupied, 2 available)</li>
+          <li><code>node simulations/simulator.js --scenario normal-entry</code> — Entry into Slot 1</li>
+          <li><code>node simulations/simulator.js --scenario normal-exit</code> — Exit from Slot 1</li>
+          <li><code>node simulations/simulator.js --scenario parking-full</code> — 4/4 FULL, entry denied</li>
+          <li><code>node simulations/simulator.js --scenario obstacle-closing</code> — Anti-crush BLOCKED &amp; recovery</li>
+          <li><code>node simulations/simulator.js --scenario emergency-stop</code> — Immediate EMERGENCY halt</li>
+          <li><code>node simulations/simulator.js --scenario gate-timeout</code> — Opening timeout FAULT</li>
+          <li><code>node simulations/simulator.js --scenario sensor-fault</code> — Stale sensor latched FAULT</li>
+          <li><code>node simulations/simulator.js --scenario mqtt-disconnect</code> — Offline local operation &amp; resync</li>
+          <li><code>node simulations/simulator.js --scenario fault-recovery</code> — Rejected unsafe reset &amp; valid recovery</li>
+        </ul>
+      </div>
+    </details>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
